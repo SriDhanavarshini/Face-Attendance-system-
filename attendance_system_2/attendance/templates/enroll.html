@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Enroll Employee</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body { background: #f0f4f8; font-family: 'Segoe UI', sans-serif; }
+        .navbar { background: linear-gradient(135deg, #1a1a2e, #16213e); }
+        .navbar-brand { color: #e94560 !important; font-weight: 700; font-size: 1.4rem; }
+        .nav-link { color: #aaa !important; }
+        .nav-link:hover { color: #e94560 !important; }
+        .enroll-card { background: white; border-radius: 20px; padding: 40px; max-width: 600px; margin: 40px auto; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+        #videoContainer { border-radius: 12px; overflow: hidden; background: #1a1a2e; }
+        video, canvas { border-radius: 12px; }
+        .btn-capture { background: linear-gradient(135deg, #667eea, #764ba2); color: white; border: none; border-radius: 12px; padding: 12px 30px; font-size: 16px; }
+        .btn-enroll { background: linear-gradient(135deg, #11998e, #38ef7d); color: white; border: none; border-radius: 12px; padding: 12px 30px; font-size: 16px; }
+        .alert-success-custom { background: #d4edda; color: #155724; border-radius: 12px; padding: 16px; }
+        .alert-danger-custom { background: #f8d7da; color: #721c24; border-radius: 12px; padding: 16px; }
+    </style>
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-dark mb-4">
+    <div class="container">
+        <a class="navbar-brand"><i class="fas fa-fingerprint me-2"></i>SmartAttend</a>
+        <div class="navbar-nav ms-auto">
+            <a class="nav-link" href="/"><i class="fas fa-home me-1"></i>Dashboard</a>
+            <a class="nav-link" href="/enroll"><i class="fas fa-user-plus me-1"></i>Enroll</a>
+            <a class="nav-link" href="/mark"><i class="fas fa-camera me-1"></i>Mark</a>
+            <a class="nav-link" href="/report"><i class="fas fa-chart-bar me-1"></i>Report</a>
+            <a class="nav-link" href="/employees"><i class="fas fa-users me-1"></i>Employees</a>
+        </div>
+    </div>
+</nav>
+
+<div class="container">
+    <div class="enroll-card">
+        <h4 class="mb-4"><i class="fas fa-user-plus me-2 text-primary"></i>Enroll New Employee</h4>
+        <div class="mb-3">
+            <label class="form-label fw-bold">Full Name *</label>
+            <input type="text" id="name" class="form-control" placeholder="Enter full name">
+        </div>
+        <div class="mb-3">
+            <label class="form-label fw-bold">Department</label>
+            <input type="text" id="department" class="form-control" placeholder="e.g. Engineering, HR">
+        </div>
+        <div class="mb-3">
+            <label class="form-label fw-bold">Phone Number</label>
+            <input type="text" id="phone" class="form-control" placeholder="Enter phone number">
+        </div>
+        <div class="mb-3">
+            <label class="form-label fw-bold">Capture Face Photo *</label>
+            <div id="videoContainer" class="mb-2">
+                <video id="video" width="100%" height="300" autoplay></video>
+            </div>
+            <canvas id="canvas" width="640" height="480" style="display:none;"></canvas>
+            <div class="d-flex gap-2">
+                <button class="btn-capture btn" onclick="capturePhoto()"><i class="fas fa-camera me-2"></i>Capture Photo</button>
+                <button class="btn-enroll btn" onclick="enrollEmployee()" id="enrollBtn" disabled><i class="fas fa-save me-2"></i>Enroll Employee</button>
+            </div>
+        </div>
+        <div id="preview" class="mb-3" style="display:none;">
+            <img id="previewImg" style="width:100%; border-radius:12px;" alt="Captured face">
+        </div>
+        <div id="message"></div>
+    </div>
+</div>
+
+<script>
+let capturedPhoto = null;
+
+navigator.mediaDevices.getUserMedia({ video: true })
+    .then(stream => { document.getElementById('video').srcObject = stream; })
+    .catch(err => { document.getElementById('message').innerHTML = '<div class="alert-danger-custom">Camera access denied. Please allow camera.</div>'; });
+
+function capturePhoto() {
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0, 640, 480);
+    capturedPhoto = canvas.toDataURL('image/jpeg');
+    document.getElementById('previewImg').src = capturedPhoto;
+    document.getElementById('preview').style.display = 'block';
+    document.getElementById('enrollBtn').disabled = false;
+    document.getElementById('message').innerHTML = '<div class="alert-success-custom">✅ Photo captured! Click Enroll to save.</div>';
+}
+
+async function enrollEmployee() {
+    const name = document.getElementById('name').value.trim();
+    const department = document.getElementById('department').value.trim();
+    const phone = document.getElementById('phone').value.trim();
+    if (!name) { document.getElementById('message').innerHTML = '<div class="alert-danger-custom">Please enter employee name.</div>'; return; }
+    if (!capturedPhoto) { document.getElementById('message').innerHTML = '<div class="alert-danger-custom">Please capture a photo first.</div>'; return; }
+    const formData = new FormData();
+    formData.append('name', name);
+    formData.append('department', department);
+    formData.append('phone', phone);
+    formData.append('photo', capturedPhoto);
+    const res = await fetch('/enroll', { method: 'POST', body: formData });
+    const data = await res.json();
+    if (data.success) {
+        document.getElementById('message').innerHTML = `<div class="alert-success-custom">🎉 ${data.message}</div>`;
+        document.getElementById('name').value = '';
+        document.getElementById('department').value = '';
+        document.getElementById('phone').value = '';
+        capturedPhoto = null;
+        document.getElementById('preview').style.display = 'none';
+        document.getElementById('enrollBtn').disabled = true;
+    } else {
+        document.getElementById('message').innerHTML = `<div class="alert-danger-custom">❌ ${data.message}</div>`;
+    }
+}
+</script>
+</body>
+</html>
